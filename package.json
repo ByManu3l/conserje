@@ -1,0 +1,32 @@
+{
+  "name": "conserje",
+  "version": "0.2.0",
+  "description": "Cleans up what development leaves behind on your machine: orphaned dev servers, idle Docker, finished git worktrees and old temp files. Dry-run by default.",
+  "author": {
+    "name": "ByManu3l",
+    "url": "https://github.com/ByManu3l"
+  },
+  "homepage": "https://github.com/ByManu3l/conserje",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ByManu3l/conserje.git"
+  },
+  "bugs": "https://github.com/ByManu3l/conserje/issues",
+  "type": "module",
+  "bin": {
+    "conserje": "src/cli.mjs"
+  },
+  "files": [
+    "src"
+  ],
+  "scripts": {
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "win32"
+  ],
+  "license": "MIT"
+}

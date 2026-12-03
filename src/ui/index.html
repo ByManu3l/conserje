@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="author" content="ByManu3l (github.com/ByManu3l)">
+<title>conserje</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='2' y='2' width='12' height='12' fill='%232E5E4E'/%3E%3Crect x='6' y='6' width='4' height='4' fill='%23EFEBE2'/%3E%3C/svg%3E">
+<style>
+  /* Direction: a janitor's logbook. Warm paper, ink, one uniform green, rust for
+     what was found. Fonts ship with Windows: nothing is fetched from the web. */
+  :root {
+    --paper: #EFEBE2;
+    --sheet: #F8F6F0;
+    --ink: #1C1B19;
+    --muted: #6E695F;
+    --line: #D5CEBF;
+    --green: #2E5E4E;
+    --green-ink: #F3F0E8;
+    --rust: #9A4A12;
+    --red: #9E2B25;
+    --log-bg: #1F1E1B;
+    --log-ink: #D9D3C4;
+    --log-dim: #8A8476;
+    --ui: "Bahnschrift", "DIN Alternate", "Segoe UI", sans-serif;
+    --mono: "Cascadia Mono", "Cascadia Code", Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font: 15px/1.45 var(--ui);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 380px;
+    grid-template-rows: auto auto 1fr auto;
+    min-height: 100vh;
+  }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--green); outline-offset: 2px; }
+
+  /* Header */
+  header {
+    grid-column: 1;
+    padding: 28px 40px 20px 40px;
+    border-bottom: 1px solid var(--line);
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 24px;
+    align-items: end;
+  }
+  .mark {
+    font-weight: 700;
+    font-stretch: condensed;
+    font-size: 44px;
+    line-height: 0.9;
+    letter-spacing: -0.02em;
+  }
+  .tagline { color: var(--muted); grid-column: 1; }
+  .tagline a { color: inherit; }
+  .round-total { grid-row: 1 / span 2; grid-column: 2; text-align: right; }
+  .round-total .big {
+    font: 600 34px/1 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--rust);
+  }
+  .round-total .big.zero { color: var(--green); }
+  .round-total .small { color: var(--muted); font-size: 13px; }
+
+  /* Schedule bar */
+  .bar {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 14px 40px;
+    border-bottom: 1px solid var(--line);
+    background: var(--sheet);
+  }
+  .bar .label { font-weight: 600; }
+  .bar .hint { color: var(--muted); font-size: 13px; flex: 1; }
+
+  main { grid-column: 1; grid-row: 3; padding: 8px 40px 40px; overflow: auto; }
+  .top { display: contents; }
+
+  /* The round: a rail joining every stop */
+  .round { list-style: none; margin: 0; padding: 0; position: relative; }
+  .round::before {
+    content: "";
+    position: absolute;
+    left: 7px; top: 34px; bottom: 34px;
+    border-left: 2px solid var(--ink);
+  }
+  .stop {
+    position: relative;
+    display: grid;
+    grid-template-columns: 16px minmax(0, 1fr) auto;
+    gap: 0 22px;
+    padding: 24px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stop:last-child { border-bottom: 0; }
+  .marker {
+    width: 16px; height: 16px; margin-top: 4px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    position: relative; z-index: 1;
+  }
+  .stop[data-state="found"] .marker { background: var(--rust); border-color: var(--rust); }
+  .stop[data-state="clean"] .marker { background: var(--paper); border-color: var(--green); }
+  .stop[data-state="done"] .marker { background: var(--green); border-color: var(--green); }
+  .stop[data-state="error"] .marker { background: var(--red); border-color: var(--red); }
+  .stop[data-state="busy"] .marker { animation: blink 0.9s steps(2) infinite; }
+  @keyframes blink { 50% { background: var(--ink); } }
+  @media (prefers-reduced-motion: reduce) { .stop[data-state="busy"] .marker { animation: none; background: var(--muted); } }
+
+  .stop h2 { margin: 0; font-size: 20px; font-weight: 600; display: flex; gap: 10px; align-items: baseline; }
+  .stop h2 code { font: 12px var(--mono); color: var(--muted); font-weight: 400; }
+  .stop .summary { color: var(--muted); margin: 2px 0 10px; }
+  .finds { list-style: none; margin: 0; padding: 0; font: 13px/1.6 var(--mono); }
+  .finds li { overflow-wrap: break-word; padding-left: 14px; text-indent: -14px; }
+  .finds li::before { content: "› "; color: var(--rust); }
+  .finds li.ok::before { content: "✓ "; color: var(--green); }
+  .finds li.bad::before { content: "✗ "; color: var(--red); }
+  .finds li.note { color: var(--muted); }
+  .finds li.note::before { content: "· "; color: var(--muted); }
+  .finds li.empty { color: var(--green); }
+  .finds li.empty::before { content: ""; }
+  .more { color: var(--muted); font: 13px var(--mono); background: none; border: 0; padding: 0 0 0 14px; cursor: pointer; text-decoration: underline; }
+
+  .controls { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; min-width: 190px; }
+
+  /* Switch */
+  .switch {
+    display: inline-flex; align-items: center; gap: 10px;
+    background: none; border: 0; padding: 2px 0; cursor: pointer;
+    font-size: 14px;
+  }
+  .switch .track {
+    width: 34px; height: 18px; border: 2px solid var(--ink); position: relative; background: var(--sheet);
+  }
+  .switch .track::after {
+    content: ""; position: absolute; top: 2px; left: 2px; width: 10px; height: 10px; background: var(--ink);
+    transition: transform 120ms;
+  }
+  .switch[aria-checked="true"] .track { background: var(--green); border-color: var(--green); }
+  .switch[aria-checked="true"] .track::after { transform: translateX(16px); background: var(--green-ink); }
+  .switch:disabled { opacity: 0.5; cursor: progress; }
+
+  /* Buttons */
+  .btn {
+    border: 2px solid var(--ink); background: var(--sheet); padding: 6px 14px; cursor: pointer;
+    font-weight: 600; border-radius: 2px;
+  }
+  .btn:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+  .btn:disabled { border-color: var(--line); color: var(--muted); cursor: default; }
+  .btn.confirm { background: var(--rust); border-color: var(--rust); color: var(--green-ink); }
+  .btn.confirm:hover { background: var(--ink); border-color: var(--ink); }
+  .linkish { background: none; border: 0; color: var(--muted); text-decoration: underline; cursor: pointer; font-size: 13px; padding: 0; }
+
+  /* Logbook: dark, full height, breaks the paper grid on purpose */
+  aside {
+    grid-column: 2; grid-row: 1 / span 4;
+    background: var(--log-bg); color: var(--log-ink);
+    display: flex; flex-direction: column; min-height: 0;
+  }
+  aside h3 {
+    margin: 0; padding: 30px 24px 12px; font-weight: 600; font-size: 13px; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--log-dim); border-bottom: 1px solid #34322D;
+  }
+  .log { list-style: none; margin: 0; padding: 12px 24px 24px; overflow: auto; flex: 1; font: 12px/1.6 var(--mono); }
+  .log li { padding: 5px 0; border-bottom: 1px dashed #34322D; overflow-wrap: anywhere; }
+  .log .failed { color: #E08A80; }
+  .log .empty { color: var(--log-dim); border: 0; }
+  .log .when { color: var(--log-dim); font-variant-numeric: tabular-nums; margin-right: 10px; }
+  .signature {
+    margin: 0; padding: 18px 24px 22px; border-top: 1px solid #34322D;
+    font: italic 600 15px/1.3 var(--ui); color: var(--log-ink);
+  }
+  .signature a { color: inherit; text-decoration-color: var(--log-dim); }
+  .signature .meta { display: block; font: 11px var(--mono); font-style: normal; color: var(--log-dim); margin-top: 4px; letter-spacing: 0.04em; }
+
+  footer {
+    grid-column: 1; grid-row: 4;
+    padding: 14px 40px; border-top: 1px solid var(--line);
+    display: flex; justify-content: space-between; gap: 16px; color: var(--muted); font-size: 13px;
+  }
+  footer a { color: var(--ink); }
+  footer strong { color: var(--ink); font-weight: 600; }
+
+  .banner { margin: 16px 0 0; padding: 10px 14px; border-left: 4px solid var(--red); background: var(--sheet); display: none; }
+  .banner.show { display: block; }
+
+  @media (max-width: 900px) {
+    body { grid-template-columns: 1fr; }
+    aside { grid-column: 1; grid-row: auto; max-height: 320px; }
+    header, .bar, main, footer { padding-left: 20px; padding-right: 20px; }
+    .stop { grid-template-columns: 16px 1fr; }
+    .controls { grid-column: 2; align-items: flex-start; flex-direction: row; margin-top: 12px; }
+  }
+  .lang { display: inline-flex; gap: 2px; font: 12px var(--mono); }
+  .lang button { background: none; border: 1px solid transparent; padding: 3px 6px; cursor: pointer; color: var(--muted); border-radius: 2px; }
+  .lang button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); }
+  .lang button:hover { color: var(--ink); }
+</style>
+</head>
+<body>
+  <header>
+    <div class="mark">conserje</div>
+    <div class="round-total" aria-live="polite">
+      <div class="big" id="total">…</div>
+      <div class="small" id="total-label"></div>
+    </div>
+    <div class="tagline" data-t="tagline"></div>
+  </header>
+
+  <div class="bar">
+    <button class="switch" role="switch" aria-checked="false" id="schedule"><span class="track"></span><span class="label" data-t="autoRound"></span></button>
+    <span class="hint" id="schedule-hint"></span>
+    <div class="lang" role="group" aria-label="Language / Idioma">
+      <button data-lang="en" lang="en">EN</button><button data-lang="es" lang="es">ES</button>
+    </div>
+    <button class="btn" id="rescan" data-t="checkAgain"></button>
+  </div>
+
+  <main>
+    <div class="banner" id="banner" role="alert"></div>
+    <ol class="round" id="round"><li class="stop" data-state="busy"><div class="marker"></div><div><h2 data-t="walkingTitle"></h2><p class="summary" data-t="walkingText"></p></div></li></ol>
+  </main>
+
+  <aside id="logbook">
+    <h3 data-t="logbook"></h3>
+    <ul class="log" id="log"></ul>
+    <p class="signature"><span class="kept" data-t="keptBy"></span> <a href="https://github.com/ByManu3l" target="_blank" rel="noopener">ByManu3l</a><span class="meta">github.com/ByManu3l/conserje · MIT</span></p>
+  </aside>
+
+  <footer>
+    <span><strong>conserje</strong> <span id="version"></span> · <span data-t="openSource"></span></span>
+    <a href="https://github.com/ByManu3l/conserje" target="_blank" rel="noopener" data-t="source"></a>
+  </footer>
+
+<script>
+  const UI = {
+    en: {
+      tagline: "Orphaned dev servers, idle Docker, finished worktrees, old temp files. Found on every round; cleaned when you say so.",
+      autoRound: "Automatic round",
+      checkAgain: "Check again",
+      checking: "Checking…",
+      walkingTitle: "Walking the round",
+      walkingText: "The first check reads every process and looks for git repositories. It takes a few seconds.",
+      walking: "walking the round",
+      pending: "pending on this round",
+      quiet: "all quiet on this round",
+      logbook: "Logbook",
+      noEntries: "No entries yet.",
+      keptBy: "Logbook kept by",
+      openSource: "open source, MIT",
+      source: "Source and issues",
+      schedOff: "Off. Nothing runs unless you press a button here.",
+      schedOn: "Every 10 minutes, hidden. Cleans: {list}.",
+      schedLooks: "Every 10 minutes, but no stop is set to automatic yet: it only looks.",
+      allQuiet: "All quiet.",
+      working: "working…",
+      more: "and {n} more",
+      automatic: "Automatic",
+      autoLabel: "Clean {what} automatically",
+      cleanNow: "Clean now",
+      cleanN: "Clean now ({n})",
+      yesClean: "Yes, clean {n}",
+      cancel: "Cancel",
+      stopped: "conserje stopped answering. Run it again from the terminal.",
+      noToken: "Open conserje from the terminal with `conserje ui`; this page needs the link it prints.",
+      state: { found: "pending", clean: "all quiet", done: "cleaned", error: "could not check", busy: "working" },
+    },
+    es: {
+      tagline: "Servidores de desarrollo huérfanos, Docker sin uso, worktrees terminados, temporales viejos. Se revisan en cada ronda; se limpian cuando tú digas.",
+      autoRound: "Ronda automática",
+      checkAgain: "Revisar de nuevo",
+      checking: "Revisando…",
+      walkingTitle: "Haciendo la ronda",
+      walkingText: "La primera revisión lee todos los procesos y busca repositorios de git. Tarda unos segundos.",
+      walking: "haciendo la ronda",
+      pending: "pendientes en esta ronda",
+      quiet: "ronda sin novedad",
+      logbook: "Bitácora",
+      noEntries: "Sin anotaciones.",
+      keptBy: "Bitácora llevada por",
+      openSource: "código abierto, MIT",
+      source: "Código y reportes",
+      schedOff: "Apagada. No se hace nada hasta que pulses un botón aquí.",
+      schedOn: "Cada 10 minutos, en segundo plano. Limpia: {list}.",
+      schedLooks: "Cada 10 minutos, pero ninguna parada está en automático: solo revisa.",
+      allQuiet: "Sin novedad.",
+      working: "trabajando…",
+      more: "y {n} más",
+      automatic: "Automático",
+      autoLabel: "Limpiar {what} automáticamente",
+      cleanNow: "Limpiar ahora",
+      cleanN: "Limpiar ahora ({n})",
+      yesClean: "Sí, limpiar {n}",
+      cancel: "Cancelar",
+      stopped: "conserje dejó de responder. Vuelve a abrirlo desde la terminal.",
+      noToken: "Abre conserje desde la terminal con `conserje ui`; esta página necesita el enlace que imprime.",
+      state: { found: "pendiente", clean: "sin novedad", done: "limpio", error: "no se pudo revisar", busy: "trabajando" },
+    },
+  };
+  const TOKEN = location.hash.slice(1);
+  history.replaceState(null, "", location.pathname); // keep the token out of the address bar
+  const $ = (id) => document.getElementById(id);
+  const el = (tag, props = {}, ...kids) => {
+    const { dataset, ...rest } = props;
+    const n = Object.assign(document.createElement(tag), rest);
+    if (dataset) Object.assign(n.dataset, dataset);
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  };
+  const SHOW = 6;
+  const expanded = new Set();
+  const confirming = new Set();
+  let busy = new Set();
+  let last = null;
+  let lang = localStorage.getItem("conserje-lang") || (navigator.language.toLowerCase().startsWith("es") ? "es" : "en");
+
+  const t = (key, params = {}) => String(UI[lang][key] ?? UI.en[key] ?? key).replace(/\{(\w+)\}/g, (m, k) => (k in params ? params[k] : m));
+  const pick = (texts, fallback) => (texts && texts[lang]) || fallback;
+
+  function applyStatic() {
+    document.documentElement.lang = lang;
+    for (const n of document.querySelectorAll("[data-t]")) n.textContent = t(n.dataset.t);
+    $("logbook").setAttribute("aria-label", t("logbook"));
+    for (const b of document.querySelectorAll(".lang button")) b.setAttribute("aria-pressed", String(b.dataset.lang === lang));
+  }
+
+  async function api(path, body) {
+    const res = await fetch("/api/" + path, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Conserje-Token": TOKEN },
+      body: JSON.stringify({ lang, ...(body || {}) }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || t("stopped"));
+    return data;
+  }
+
+  function fail(e) {
+    $("banner").textContent = e.message;
+    $("banner").classList.add("show");
+  }
+
+  const shortTime = (d) => {
+    const today = new Date().toDateString() === d.toDateString();
+    const hm = d.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit" });
+    return today ? hm : d.toLocaleDateString(lang, { month: "short", day: "numeric" }) + " " + hm;
+  };
+  // Long Windows paths break at separators, never mid-word.
+  const pathText = (s) => {
+    const f = document.createDocumentFragment();
+    s.split(/(?<=[\\/])/).forEach((part, i) => { if (i) f.append(document.createElement("wbr")); f.append(part); });
+    return f;
+  };
+  const gb = (b) => (b / 1024 ** 3).toFixed(2) + " GB";
+
+  function stateOf(r) {
+    if (busy.has(r.id)) return "busy";
+    if (r.error) return "error";
+    if (r.actions.length && r.actions.every((a) => "done" in a)) return "done";
+    return r.actions.length ? "found" : "clean";
+  }
+
+  function render(s) {
+    applyStatic();
+    if (!s) {
+      $("total-label").textContent = t("walking");
+      $("schedule-hint").textContent = t("schedOff");
+      $("log").replaceChildren(el("li", { className: "empty", textContent: t("noEntries") }));
+      return;
+    }
+    last = s;
+    $("version").textContent = "v" + s.version;
+    const sched = $("schedule");
+    sched.setAttribute("aria-checked", String(s.scheduled));
+    sched.disabled = busy.has("schedule");
+    const auto = (s.reports || []).filter((r) => r.enabled).map((r) => pick(r.titles, r.title).toLowerCase());
+    $("schedule-hint").textContent = s.scheduled ? (auto.length ? t("schedOn", { list: auto.join(", ") }) : t("schedLooks")) : t("schedOff");
+
+    const pending = (s.reports || []).flatMap((r) => r.actions.filter((a) => !("done" in a)));
+    const bytes = pending.reduce((n, a) => n + a.bytes, 0);
+    $("total").textContent = s.reports ? String(pending.length) : "…";
+    $("total").classList.toggle("zero", Boolean(s.reports) && pending.length === 0);
+    $("total-label").textContent = !s.reports ? t("walking")
+      : pending.length ? t("pending") + (bytes ? " · " + gb(bytes) : "")
+      : t("quiet");
+
+    $("round").replaceChildren(...(s.reports || []).map(renderStop));
+
+    $("log").replaceChildren(...(s.log.length ? s.log.map((line) => {
+      const [stamp, ...rest] = line.split(" ");
+      const text = rest.join(" ");
+      const when = new Date(stamp);
+      return el("li", { className: /FAILED|failed/.test(text) ? "failed" : "" },
+        el("time", { className: "when", dateTime: stamp, title: isNaN(when) ? "" : when.toLocaleString(lang), textContent: isNaN(when) ? stamp : shortTime(when) }), text);
+    }) : [el("li", { className: "empty", textContent: t("noEntries") })]));
+  }
+
+  function renderStop(r) {
+    const state = stateOf(r);
+    const title = pick(r.titles, r.title);
+    const finds = el("ul", { className: "finds" });
+    if (r.error) finds.append(el("li", { className: "bad", textContent: r.error }));
+    else if (state === "busy") finds.append(el("li", { className: "note", textContent: t("working") }));
+    else if (!r.actions.length) finds.append(el("li", { className: "empty", textContent: t("allQuiet") }));
+    const items = expanded.has(r.id) ? r.actions : r.actions.slice(0, SHOW);
+    if (state !== "busy") for (const a of items) {
+      const cls = !("done" in a) ? "" : a.done ? "ok" : "bad";
+      finds.append(el("li", { className: cls }, pathText(pick(a.texts, a.what))));
+    }
+    if (state !== "busy") r.notes.forEach((n, i) => finds.append(el("li", { className: "note" }, pathText(pick(r.noteTexts?.[i], n)))));
+    const more = r.actions.length > SHOW && !expanded.has(r.id) && state !== "busy"
+      ? el("button", { className: "more", textContent: t("more", { n: r.actions.length - SHOW }), onclick: () => { expanded.add(r.id); render(last); } })
+      : null;
+
+    const toggle = el("button", { className: "switch", disabled: busy.has(r.id) },
+      el("span", { className: "track" }), el("span", { textContent: t("automatic") }));
+    toggle.setAttribute("role", "switch");
+    toggle.setAttribute("aria-checked", String(r.enabled));
+    toggle.setAttribute("aria-label", t("autoLabel", { what: title.toLowerCase() }));
+    toggle.onclick = () => act(r.id, () => api(`rules/${r.id}/auto`, { enabled: !r.enabled }));
+
+    const pending = r.actions.filter((a) => !("done" in a)).length;
+    const asking = confirming.has(r.id);
+    const clean = el("button", {
+      className: "btn" + (asking ? " confirm" : ""),
+      disabled: !pending || busy.size > 0,
+      textContent: asking ? t("yesClean", { n: pending }) : pending ? t("cleanN", { n: pending }) : t("cleanNow"),
+    });
+    clean.onclick = () => {
+      if (!asking) { confirming.add(r.id); return render(last); }
+      confirming.delete(r.id);
+      act(r.id, () => api(`rules/${r.id}/clean`));
+    };
+    const cancel = asking ? el("button", { className: "linkish", textContent: t("cancel"), onclick: () => { confirming.delete(r.id); render(last); } }) : null;
+
+    return el("li", { className: "stop", dataset: { state } },
+      el("div", { className: "marker", title: UI[lang].state[state] }),
+      el("div", {}, el("h2", {}, title, el("code", { textContent: r.id })), el("p", { className: "summary", textContent: pick(r.summaries, r.summary) }), finds, more),
+      el("div", { className: "controls" }, toggle, clean, cancel));
+  }
+
+  async function act(key, fn) {
+    busy.add(key);
+    $("banner").classList.remove("show");
+    render(last);
+    try { render(await fn()); }
+    catch (e) { fail(e); }
+    finally { busy.delete(key); render(last); }
+  }
+
+  for (const b of document.querySelectorAll(".lang button")) {
+    b.onclick = () => {
+      lang = b.dataset.lang;
+      localStorage.setItem("conserje-lang", lang);
+      render(last);
+      api("ping").catch(() => {}); // tells the server the language for log entries
+    };
+  }
+  $("schedule").onclick = () => act("schedule", () => api("schedule", { on: !last.scheduled }));
+  $("rescan").onclick = async () => {
+    $("rescan").disabled = true;
+    $("rescan").textContent = t("checking");
+    try { expanded.clear(); render(await api("scan")); } catch (e) { fail(e); }
+    finally { $("rescan").disabled = false; $("rescan").textContent = t("checkAgain"); }
+  };
+
+  render(null);
+  (async () => {
+    if (!TOKEN) return fail(new Error(t("noToken")));
+    try { render(await api("status")); } catch (e) { fail(e); }
+    setInterval(() => api("ping").catch(() => {}), 15000);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,41 @@
+name: Test report / Reporte de prueba
+description: How conserje behaved on your machine (TESTING.md). / Cómo se comportó conserje en tu equipo (TESTING.es.md).
+labels: ["test report"]
+body:
+  - type: markdown
+    attributes:
+      value: "Write in English or Spanish. / Escribe en español o en inglés."
+  - type: input
+    id: system
+    attributes:
+      label: Windows and Node versions / Versiones de Windows y Node
+      description: "(Get-CimInstance Win32_OperatingSystem).Caption; node --version"
+    validations:
+      required: true
+  - type: dropdown
+    id: steps
+    attributes:
+      label: Steps you ran / Pasos que hiciste
+      multiple: true
+      options:
+        - 1. scan
+        - 2. window / ventana
+        - 3. cleanup in a throwaway folder / limpieza en carpeta desechable
+        - 4. cleanup of my own machine / limpieza de mi propio equipo
+    validations:
+      required: true
+  - type: textarea
+    id: wrong
+    attributes:
+      label: Anything it would touch that you were using? / ¿Iba a tocar algo que estabas usando?
+      description: The most important answer. Paste the line from `scan` or the window. / La respuesta más importante. Pega la línea de `scan` o de la ventana.
+  - type: textarea
+    id: scan
+    attributes:
+      label: Output of `scan` / Salida de `scan`
+      description: Remove anything private (folder or project names) before pasting. / Quita lo privado (nombres de carpetas o proyectos) antes de pegar.
+      render: text
+  - type: textarea
+    id: notes
+    attributes:
+      label: What worked, what did not, what was confusing / Qué funcionó, qué no, qué confundió
